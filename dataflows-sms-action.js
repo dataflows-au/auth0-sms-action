@@ -22,16 +22,16 @@ exports.onExecuteSendPhoneMessage = async (event, api) => {
 
   // Get phone number and code from event
   const phone = event.message_options.recipient;
-  const code = event.message_options.text;
+  const code = event.message_options.code;
 
   // Format phone number (remove + if present)
   const formattedPhone = phone.replace(/^\+/, "");
 
   // Build message - use custom template or default
-  const messageTemplate = event.secrets.MESSAGE_TEMPLATE || "Your verification code is: {{code}}";
+  const messageTemplate = event.configuration.MESSAGE_TEMPLATE || "Your verification code is: {{code}}";
   const message = messageTemplate.replace("{{code}}", code);
 
-  console.log(`Sending OTP to ${formattedPhone.substring(0, 4)}****`);
+  console.log(`Sending OTP to ****${formattedPhone.slice(-4)}`);
 
   try {
     const response = await fetch(DATAFLOWS_API_URL, {
@@ -48,6 +48,11 @@ exports.onExecuteSendPhoneMessage = async (event, api) => {
         type: "plain",
       }),
     });
+
+    if (!response.ok) {
+      console.error("DataFlows API HTTP error:", response.status);
+      return api.reject("SMS delivery failed with status " + response.status);
+    }
 
     const result = await response.json();
 

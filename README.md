@@ -1,77 +1,69 @@
-# DataFlows SMS Provider for Auth0
+# DataFlows SMS for Auth0
 
-Send MFA and passwordless OTP messages via [DataFlows SMS](https://dataflows.com.au) instead of Twilio. Perfect for Australian businesses looking for competitive SMS pricing.
+Send MFA and passwordless OTP messages via [DataFlows SMS](https://dataflows.com.au), the Australian SMS gateway, instead of Twilio.
+
+DataFlows SMS is an official integration on the [Auth0 Marketplace](https://marketplace.auth0.com/integrations/dataflows-sms). Install it there in one click: Auth0 adds the action to your Send Phone Message flow for you, so there is no code to copy. This repository holds the action's source code for reference.
 
 ## Features
 
-- SMS Multi-Factor Authentication (MFA)
+- SMS multi-factor authentication (MFA)
 - Passwordless SMS login
-- Customizable message templates
-- Support for Australian and international numbers
+- Custom message templates
+- Australian and international numbers
 
 ## Prerequisites
 
-1. A [DataFlows account](https://dataflows.com.au)
-2. An [Auth0 account](https://auth0.com)
+Before you begin, make sure you have:
 
-## Quick Setup
+1. A [DataFlows account](https://sms.dataflows.com.au/register) with an active subscription
+2. A DataFlows API Token, found in your [DataFlows dashboard](https://sms.dataflows.com.au) under **Developers** (click **Regenerate Token** if you need a new one)
+3. A registered Sender ID in your DataFlows account (or your assigned phone number)
+4. An Auth0 tenant with MFA enabled
 
-### 1. Get Your DataFlows Credentials
+## Add the integration
 
-1. Log in to your [DataFlows dashboard](https://sms.dataflows.com.au)
-2. Navigate to **Developer** > **Settings**
-3. Copy your **API Token**
-4. Note your **Sender ID** (alphanumeric name or virtual number)
+1. Open the [DataFlows SMS integration](https://marketplace.auth0.com/integrations/dataflows-sms) on the Auth0 Marketplace
+2. Click **Add Integration**
+3. Select the Auth0 tenant you want to install it on, then click **Continue**
+4. Review the requested permissions and click **Add to Auth0**
 
-### 2. Create the Auth0 Action
+Auth0 installs the DataFlows SMS action and adds it to your **Send Phone Message** flow automatically.
 
-1. Log in to your [Auth0 Dashboard](https://manage.auth0.com)
-2. Go to **Actions** > **Flows**
-3. Click **Send Phone Message**
-4. Click **+** (Add Action) > **Build Custom**
-5. Name it: `DataFlows SMS Provider`
-6. Set Trigger: `Send Phone Message`
-7. Set Runtime: `Node 18`
-8. Click **Create**
+## Configure secrets and variables
 
-### 3. Add the Action Code
+After the integration is added, you are prompted to configure it.
 
-Copy the contents of `dataflows-sms-action.js` into the Auth0 Action editor.
+**Secrets (required)**
 
-### 4. Configure Secrets
+| Secret | Description |
+|---|---|
+| `DATAFLOWS_API_KEY` | Your DataFlows API Token |
+| `DATAFLOWS_SENDER_ID` | Your registered Sender ID or phone number |
 
-In the Auth0 Action editor, click **Secrets** (key icon) and add:
+**Variables (optional)**
 
-| Secret Name | Value |
-|-------------|-------|
-| `DATAFLOWS_API_KEY` | Your DataFlows API token |
-| `DATAFLOWS_SENDER_ID` | Your Sender ID (e.g., `DataFlows` or `61412345678`) |
-| `MESSAGE_TEMPLATE` | (Optional) Custom message, e.g., `Your MyApp code is: {{code}}` |
+| Variable | Default | Description |
+|---|---|---|
+| `MESSAGE_TEMPLATE` | `Your verification code is: {{code}}` | Customise the SMS message. Use `{{code}}` as the placeholder for the verification code. |
 
-### 5. Deploy the Action
+Click **Save Changes** when done.
 
-1. Click **Deploy** in the Action editor
-2. Go back to **Actions** > **Flows** > **Send Phone Message**
-3. Drag your `DataFlows SMS Provider` action into the flow
-4. Click **Apply**
+## Enable Phone Message MFA
 
-### 6. Enable Phone MFA
-
-1. Go to **Security** > **Multi-factor Auth**
+1. In your Auth0 dashboard, go to **Security > Multi-factor Auth**
 2. Click **Phone Message**
-3. Enable it and select **Custom** as the delivery provider
-4. Choose **SMS** as the delivery method
-5. Save your changes
+3. Enable it, and set the **SMS delivery provider** to **Custom** so it uses the Send Phone Message action (the DataFlows integration is already wired in)
+4. Choose **SMS** as the delivery method, then save your changes
+5. Configure which users or applications are prompted for MFA under **Policies**
 
-## Testing
+## Test
 
-### Test via Auth0 Dashboard
+1. Create a test user in your Auth0 tenant, or use an existing one with a verified phone number
+2. Trigger a login that requires MFA (based on your configured policy)
+3. The user receives an SMS from your DataFlows Sender ID containing the verification code
+4. Enter the code to complete the login
 
-1. Go to **User Management** > **Users**
-2. Select a test user
-3. Click **Send Verification SMS** (if available)
-
-### Test via Application
+You can also start a passwordless SMS login from your application:
 
 ```javascript
 import { WebAuth } from 'auth0-js';
@@ -81,62 +73,51 @@ const auth0 = new WebAuth({
   clientID: 'YOUR_CLIENT_ID'
 });
 
-// Start passwordless login
 auth0.passwordlessStart({
   connection: 'sms',
   send: 'code',
   phoneNumber: '+61412345678'
 }, (err, res) => {
   if (err) console.error(err);
-  console.log('OTP sent!');
+  console.log('OTP sent');
 });
 ```
 
-## Custom Message Templates
+## Custom message templates
 
-Use `{{code}}` as the placeholder for the verification code:
+Set the `MESSAGE_TEMPLATE` variable and use `{{code}}` as the placeholder for the verification code:
 
 ```
 Your MyApp verification code is: {{code}}
 ```
 
-```
-{{code}} is your login code. It expires in 5 minutes.
-```
-
 ## Troubleshooting
 
-### OTP not received
+**SMS not received**
 
-1. Check Auth0 Logs: **Monitoring** > **Logs**
-2. Look for `SendPhoneMessage` events
-3. Verify your DataFlows API key is correct
-4. Ensure phone number includes country code (e.g., `+61412345678`)
-5. Check your DataFlows SMS credit balance
+1. Confirm your `DATAFLOWS_API_KEY` is correct and the token is active
+2. Confirm your `DATAFLOWS_SENDER_ID` is registered and approved in your DataFlows account
+3. Ensure the phone number is in E.164 format (for example, `+61412345678`)
+4. Check your DataFlows dashboard under **Reports > All Messages** for delivery status
 
-### Action errors
+**Error in Auth0 logs: "SMS provider not configured"**
 
-1. In the Action editor, check the **Test** tab
-2. Run a test with sample data:
-```json
-{
-  "message_options": {
-    "recipient": "+61412345678",
-    "text": "123456"
-  },
-  "secrets": {
-    "DATAFLOWS_API_KEY": "your_api_key",
-    "DATAFLOWS_SENDER_ID": "DataFlows"
-  }
-}
-```
+Open **Actions > Flows > Send Phone Message** and confirm all secrets are saved.
+
+**Messages are sending but the OTP is not in the SMS**
+
+Check that your `MESSAGE_TEMPLATE` variable includes `{{code}}`.
+
+## Source code
+
+[`dataflows-sms-action.js`](dataflows-sms-action.js) is the action the Auth0 Marketplace integration installs. It reads the phone number and code from the Send Phone Message event, applies your message template, and sends the SMS through the DataFlows SMS API. You don't need to copy it into Auth0 yourself.
 
 ## Support
 
-- **DataFlows**: [support@dataflows.com.au](mailto:support@dataflows.com.au)
-- **Website**: [https://dataflows.com.au](https://dataflows.com.au)
-- **API Docs**: [https://sms.dataflows.com.au/developers/http-docs](https://sms.dataflows.com.au/developers/http-docs)
+- **DataFlows Support:** support@dataflows.com.au
+- **DataFlows Docs:** https://dataflows.com.au/integrations/auth0
+- **Auth0 Community:** https://community.auth0.com
 
 ## License
 
-MIT License - Feel free to use and modify for your projects.
+MIT License. See [LICENSE](LICENSE).
